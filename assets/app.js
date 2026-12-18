@@ -199,6 +199,54 @@
     return [...byId.values()];
   }
 
+  // Status cards read the public snapshot, not live issue labels or a private board.
+  function publicProjectStatus(snap, projectId, now) {
+    if(snap?.tracker?.visibility !== 'public' || !Array.isArray(snap?.projects)) return null;
+    const p = snap.projects.find(v => v?.id === projectId);
+    if(!p || p.private === true || p.visibility === 'private' || p.visibility === 'internal') return null;
+    const unavailable = (label) => ({label,counts:null});
+    const published = Date.parse(snap.tracker.generated_at);
+    const hint = Number(snap.tracker.refresh_hint_seconds);
+    const maxAge = Math.max(120, Math.min(900, Number.isFinite(hint) && hint>0 ? hint*6 : 720))*1000;
+    if (!Number.isFinite(published) || !Number.isFinite(now) || published > now + 60000 || published < now - maxAge) {
+      return unavailable('Snapshot stale or unavailable');
+    }
+    if(!Array.isArray(snap.tasks) || !Array.isArray(snap.blockers)) return unavailable('Snapshot incomplete');
+    if(['ARCHIVED','CLOSED','CANCELLED','RETIRED'].includes(p.lifecycle)) return unavailable('Closed project');
+    const terminal = new Set(['DONE','COMPLETED','CANCELLED','SUPERSEDED','FAILED']);
+    const tasks = snap.tasks.filter(t => t?.project_id === projectId);
+    const blockers = snap.blockers.filter(b=>b?.project_id === projectId && b.state!=='RESOLVED');
+    const counts={running:0,waiting:0,blocked:0,closed:0,unverified:0};
+    for(const t of tasks){
+      if(['CLAIMED','RUNNING'].includes(t.state)){
+        const claimDate=Date.parse(t.claim_expires_at);
+        const lockDate=Date.parse(t.lease?.expires_at);
+        const matchingOwner=typeof t.claimed_by==='string' && t.claimed_by.trim().length>0 &&
+          t.claimed_by===t.lease?.agent_id;
+        const valid=matchingOwner && ['ACTIVE','HELD'].includes(t.lease?.state) && claimDate>now && lockDate>now;
+        if(!valid) counts.unverified++;
+        else if(t.state==='RUNNING') counts.running++;
+        else counts.waiting++;
+      } else if(t.state==='BLOCKED') counts.blocked++;
+      else if(t.state==='READY') counts.waiting++;
+      else if(terminal.has(t.state)) counts.closed++;
+      else counts.unverified++;
+    }
+    if (blockers.length || counts.blocked) return {label:'Blocked work recorded',counts};
+    if (counts.unverified) return {label:'Task or lease evidence incomplete',counts};
+    if (counts.running) return {label:'Active work recorded',counts};
+    if (counts.waiting) return {label:'Ready or claimed work',counts};
+    return {label:counts.closed ? 'All listed tasks closed' : 'No listed tasks',counts};
+  }
+
+  function projectStatusMarkup(snap, projectId, now){
+    const result=publicProjectStatus(snap,projectId,now);
+    if(!result) return '';
+    const c=result.counts;
+    const details=c ? ` · ${c.running} running · ${c.waiting} ready/claimed · ${c.blocked} blocked · ${c.closed} closed · ${c.unverified} unverified` : '';
+    return `<p class="small muted project-status">${esc(result.label)}${esc(details)}</p>`;
+  }
+
   function render() {
     const projects = snapshot?.projects || [];
     const tasks = mergedTasks();
@@ -229,6 +277,7 @@
     $('projects').innerHTML = projects.filter(p => (!pf || p.lifecycle===pf) && match(p)).map(p => `
       <article class="card">
         <div class="row-head"><h3>${esc(p.name)}</h3>${badge(p.lifecycle)}</div>
+        ${projectStatusMarkup(snapshot,p.id,Date.now())}
         <div class="meta small">
           <span>${taskCounts.get(p.id)||0} tasks</span><span>·</span><span>${blockerCounts.get(p.id)||0} blockers</span><span>·</span><span>${reviewCounts.get(p.id)||0} reviews</span>
           ${p.parent_project_id ? `<span>· child of ${esc(p.parent_project_id)}</span>` : ''}
