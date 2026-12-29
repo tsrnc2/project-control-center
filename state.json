@@ -10268,6 +10268,19 @@
         "Godot 4.3 stable",
         ">=1.5 GB free memory"
       ]
+    },
+    {
+      "id": "PM-20261229-PCC-PR52-MERGE-R1",
+      "project_id": "project-merger",
+      "title": "Prepare Project Merger registry PR 52 for protected main",
+      "state": "BLOCKED",
+      "priority": "P1",
+      "claimed_by": null,
+      "claim_expires_at": null,
+      "updated_at": "2026-12-29T03:39:57Z",
+      "source_ref": "https://github.com/tsrnc2/project-control-center/pull/52",
+      "next_action": "Recheck and merge after GitHub records one approving review for the exact current head.",
+      "result_summary": "Resolved the registry conflict. The required validate check passed. An approving review is pending."
     }
   ],
   "blockers": [
@@ -11615,5 +11628,5 @@
       "summary": "PR486 source review found only intended SLR-01 repair, but GitHub Actions run 41577354647 failed pre-runner on attempts 1-3. No technical PASS issued; owner creative approval remains separate. Byway #403 stays WAITING."
     }
   ],
-  "updated_at": "2026-11-10T19:50:00Z"
+  "updated_at": "2026-12-29T03:39:57Z"
 }
