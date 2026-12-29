@@ -214,6 +214,15 @@
         "safe-native-tooling-course"
       ],
       "status": "v2.3.0 merged to PersonalLessons main; internal formal review rounds 1-2 passed; independent acceptance and hosted CI finalization remain tracked gates"
+    },
+    {
+      "id": "llm-reasoning-prenatal-foundations",
+      "name": "Prenatal–12 Month World-Understanding Foundations",
+      "lifecycle": "ACTIVE-CHILD",
+      "class": "SHARED-COMPONENT",
+      "parent_project_id": "llm-reasoning-project",
+      "source_repository": "tsrnc2/llm_reasoning_project",
+      "source_path": "knowledge/planning/foundations/"
     }
   ],
   "tasks": [
