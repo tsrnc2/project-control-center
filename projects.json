@@ -4,7 +4,7 @@
   "projects": [
     {
       "id": "kitt",
-      "name": "KITT",
+      "name": "Clank",
       "lifecycle": "ACTIVE",
       "class": "PRIMARY"
     },

@@ -55,7 +55,7 @@ Renames and historical identities should be preserved as aliases.
 For example:
 
 ```text
-KITT
+Clank
 Aliases:
   Improved V2
   Improved
@@ -108,7 +108,7 @@ The existing Google Drive convention should be retained for project reports:
 Examples:
 
 ```text
-kitt/reports/claude/
+clank/reports/claude/
 cryptokingpin/reports/gemini/
 cryptokingpin/reports/grok/
 microkernel/reports/<agent>/
@@ -147,7 +147,7 @@ A useful structure could resemble:
 master-projects/
 ├── README.md
 ├── projects/
-│   ├── kitt/
+│   ├── clank/
 │   │   ├── project.yaml
 │   │   ├── tasks.yaml
 │   │   ├── blockers.yaml
@@ -184,7 +184,7 @@ The main page should provide a high-level portfolio view.
 A useful project card might show:
 
 ```text
-KITT
+Clank
 ACTIVE
 
 Priority: Critical
@@ -367,8 +367,8 @@ Long-running agents should periodically update a small heartbeat record.
 For example:
 
 ```yaml
-agent: kitt-builder-02
-task: KITT-PLUGIN-017
+agent: clank-builder-02
+task: CLANK-PLUGIN-017
 state: validating
 last_heartbeat: 2026-09-25T18:10:00-07:00
 ```
@@ -378,9 +378,9 @@ The web interface could then display:
 ```text
 Agent             Task                 State
 -------------------------------------------------
-builder-01        KITT-PLUGIN-016       working
-builder-02        KITT-PLUGIN-017       validating
-reviewer-01       KITT-PLUGIN-015       reviewing
+builder-01        CLANK-PLUGIN-016       working
+builder-02        CLANK-PLUGIN-017       validating
+reviewer-01       CLANK-PLUGIN-015       reviewing
 ```
 
 This allows humans and other agents to determine whether work is actively progressing.
@@ -430,7 +430,7 @@ Example:
 
 ```text
 2026-09-25
-KITT plugin architecture
+Clank plugin architecture
 IMPLEMENTED
 
 2026-09-25
@@ -547,7 +547,7 @@ This makes reports searchable without flattening all reports into one central di
 
 ## Agent API
 
-KITT and other automated systems should eventually access the tracker through a small stable API.
+Clank and other automated systems should eventually access the tracker through a small stable API.
 
 Possible endpoints include:
 
@@ -664,7 +664,7 @@ Improved
     ↓
 Improved V2
     ↓
-KITT
+Clank
 ```
 
 Rather than deleting the previous identities, they should remain recorded as historical relationships.
@@ -708,11 +708,11 @@ This prevents the registry from slowly accumulating duplicate representations of
 
 ---
 
-## Master Projects Site as KITT Infrastructure
+## Master Projects Site as Clank Infrastructure
 
-For KITT specifically, the Master Projects system should eventually become part of the orchestration infrastructure.
+For Clank specifically, the Master Projects system should eventually become part of the orchestration infrastructure.
 
-KITT should be able to ask:
+Clank should be able to ask:
 
 ```text
 What work is available?
@@ -720,7 +720,7 @@ What work is available?
 
 The tracker returns dependency-ready tasks.
 
-KITT then claims one.
+Clank then claims one.
 
 It performs the work.
 
