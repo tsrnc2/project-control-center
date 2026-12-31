@@ -4,6 +4,7 @@ import os
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from issue_metadata import all_pages, existing_name
 
 ROOT=Path(__file__).resolve().parents[1]
 TOKEN=os.environ['GITHUB_TOKEN']
@@ -22,27 +23,38 @@ def api(method,path,payload=None):
         raw=r.read()
         return json.loads(raw) if raw else None
 
-labels=json.loads((ROOT/'.github'/'labels.json').read_text())['labels']
-existing={x['name']:x for x in api('GET','/labels?per_page=100')}
-for label in labels:
-    name=label['name']
-    if name in existing:
-        body={'new_name':name,'color':label['color'],'description':label.get('description','')}
-        api('PATCH','/labels/'+urllib.parse.quote(name,safe=''),body)
-        print('updated label',name)
-    else:
-        body={'name':name,'color':label['color'],'description':label.get('description','')}
-        api('POST','/labels',body)
-        print('created label',name)
+projects = json.loads((ROOT/'projects.json').read_text())['projects']
+previous_slugs = {p['issue_slug']: p['id'] for p in projects
+                  if p.get('issue_slug') and p['issue_slug'] != p['id']}
+apply_migration = os.environ.get('APPLY_PROJECT_SLUG_MIGRATIONS') == 'true'
 
-milestones=json.loads((ROOT/'.github'/'milestones.json').read_text())['milestones']
-existing_ms={x['title']:x for x in api('GET','/milestones?state=all&per_page=100')}
-for ms in milestones:
-    payload={'title':ms['title'],'description':ms.get('description',''),'state':ms.get('state','open')}
-    old=existing_ms.get(ms['title'])
+labels = json.loads((ROOT/'.github'/'labels.json').read_text())['labels']
+milestones = json.loads((ROOT/'.github'/'milestones.json').read_text())['milestones']
+existing = {label['name']: label for label in all_pages(api, '/labels')}
+existing_ms = {ms['title']: ms for ms in all_pages(api, '/milestones?state=all')}
+old_labels = {f'project:{slug}': f'project:{project_id}' for slug, project_id in previous_slugs.items()}
+old_milestones = {f'Project: {slug}': f'Project: {project_id}' for slug, project_id in previous_slugs.items()}
+# Check both collections for collisions before issuing any writes.
+label_plan = [(label, *existing_name(existing, label['name'], old_labels.get(label['name']), apply_migration))
+              for label in labels]
+milestone_plan = [(ms, *existing_name(existing_ms, ms['title'], old_milestones.get(ms['title']), apply_migration))
+                  for ms in milestones]
+
+for label, source, name in label_plan:
+    payload = {'color': label['color'], 'description': label.get('description', '')}
+    if source in existing:
+        api('PATCH', '/labels/'+urllib.parse.quote(source, safe=''), payload | {'new_name': name})
+        print('updated label', name)
+    else:
+        api('POST', '/labels', payload | {'name': name})
+        print('created label', name)
+
+for ms, source, title in milestone_plan:
+    payload={'title':title,'description':ms.get('description',''),'state':ms.get('state','open')}
+    old=existing_ms.get(source)
     if old:
         api('PATCH',f"/milestones/{old['number']}",payload)
-        print('updated milestone',ms['title'])
+        print('updated milestone', title)
     else:
         api('POST','/milestones',payload)
-        print('created milestone',ms['title'])
+        print('created milestone', title)

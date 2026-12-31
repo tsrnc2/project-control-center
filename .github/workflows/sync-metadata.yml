@@ -2,11 +2,18 @@ name: Sync repository metadata
 
 on:
   workflow_dispatch:
+    inputs:
+      apply_project_slug_migrations:
+        description: Move existing project labels and milestones after the dashboard update
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
       - '.github/labels.json'
       - '.github/milestones.json'
+      - 'projects.json'
+      - 'scripts/issue_metadata.py'
       - 'scripts/sync_metadata.py'
 
 permissions:
@@ -31,4 +38,5 @@ jobs:
       - name: Create or update labels and milestones
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLY_PROJECT_SLUG_MIGRATIONS: ${{ inputs.apply_project_slug_migrations }}
         run: python scripts/sync_metadata.py

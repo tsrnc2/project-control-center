@@ -13,6 +13,7 @@
     {
       "id": "kitt",
       "name": "Clank",
+      "issue_slug": "clank",
       "lifecycle": "ACTIVE",
       "class": "PRIMARY"
     },

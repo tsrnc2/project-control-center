@@ -37,8 +37,8 @@ for path in JSON_FILES:
 
 state=load(ROOT/'state.json')
 projects_doc=load(ROOT/'projects.json')
-load(ROOT/'.github'/'labels.json')
-load(ROOT/'.github'/'milestones.json')
+label_doc=load(ROOT/'.github'/'labels.json')
+milestone_doc=load(ROOT/'.github'/'milestones.json')
 load(ROOT/'schema'/'state.schema.json')
 load(ROOT/'api'/'index.json')
 reviewer_roles=load(ROOT/'reviewer-roles.json')
@@ -51,6 +51,23 @@ if any(not x for x in ids):
 if len(ids)!=len(set(ids)):
     errors.append('projects.json contains duplicate project IDs')
 known=set(ids)
+github_slugs = set()
+label_names = [label.get('name') for label in label_doc.get('labels', [])]
+milestone_titles = [item.get('title') for item in milestone_doc.get('milestones', [])]
+for project in projects:
+    if 'issue_slug' not in project:
+        continue
+    slug = project['issue_slug']
+    if (not isinstance(slug, str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]*', slug)
+            or slug in known or slug in github_slugs):
+        errors.append(f"project {project.get('id')}: invalid or ambiguous issue_slug {slug!r}")
+        continue
+    github_slugs.add(slug)
+    if label_names.count(f'project:{slug}') != 1 or milestone_titles.count(f'Project: {slug}') != 1:
+        errors.append(f'issue_slug {slug!r} needs one label and one milestone')
+    old = project['id']
+    if f'project:{old}' in label_names or f'Project: {old}' in milestone_titles:
+        errors.append(f'issue_slug {slug!r} still configures metadata for {old!r}')
 
 role_ids=[r.get('id') for r in reviewer_roles.get('roles',[])]
 if any(not x for x in role_ids):
@@ -64,9 +81,12 @@ for role in reviewer_roles.get('roles',[]):
     if not role.get('source_path'):
         errors.append(f"reviewer role {role.get('id')}: missing source_path")
 
-state_ids=[p.get('id') for p in state.get('projects',[])]
-if set(state_ids) != known:
+state_projects = {p.get('id'): p for p in state.get('projects', [])}
+if set(state_projects) != known:
     errors.append('state.json project set differs from projects.json')
+for project in projects:
+    if project.get('issue_slug') != state_projects.get(project.get('id'), {}).get('issue_slug'):
+        errors.append(f"state.json issue_slug differs for project {project.get('id')}")
 
 task_ids=[]
 for task in state.get('tasks',[]):

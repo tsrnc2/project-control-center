@@ -10,10 +10,11 @@
   let githubIssues = [];
   let promptCatalog = null;
   let projectNames = new Map();
+  let issueProjectIds = new Map();
   const projectRegistry = getJson('./projects.json')
     .catch(() => getJson('./state.json'))
-    .then(({projects}) => new Map(projects.map(({id,name}) => [id,name])))
-    .catch(() => new Map());
+    .then(({projects}) => projects)
+    .catch(() => []);
   let lastFetch = 0;
 
   const $ = (id) => document.getElementById(id);
@@ -33,12 +34,17 @@
     return /^_No response_$/i.test(v) ? '' : v;
   }
 
+  function issueProjectId(issue, ls) {
+    const slug = labelValue(ls,'project:') || field(issue.body,'Project ID');
+    return issueProjectIds.get(slug) ?? slug;
+  }
+
   function issueTask(issue){
     if(issue.pull_request) return null;
     const ls=labels(issue);
     if(!ls.has('type:task') && !/^\[TASK\]/i.test(issue.title||'')) return null;
     const state=(labelValue(ls,'state:')||'ready').replace(/-/g,'_').toUpperCase();
-    const projectId=labelValue(ls,'project:') || field(issue.body,'Project ID');
+    const projectId=issueProjectId(issue, ls);
     const priority=(labelValue(ls,'priority:') || field(issue.body,'Priority') || 'P2').toUpperCase();
     const taskId=field(issue.body,'Task ID') || `issue-${issue.number}`;
     return {
@@ -55,7 +61,7 @@
     if(!ls.has('type:blocker') && !/^\[BLOCKER\]/i.test(issue.title||'')) return null;
     return {
       id:field(issue.body,'Blocker ID') || `issue-${issue.number}`,
-      project_id:labelValue(ls,'project:') || field(issue.body,'Project ID'),
+      project_id:issueProjectId(issue, ls),
       task_id:field(issue.body,'Task ID'),
       state:issue.state==='closed'?'RESOLVED':'OPEN',
       severity:(labelValue(ls,'severity:') || field(issue.body,'Severity') || 'MEDIUM').toUpperCase(),
@@ -75,7 +81,7 @@
       : (labelState==='claimed' ? 'CLAIMED' : 'REQUESTED');
     return {
       id:field(issue.body,'Review request ID') || `review-issue-${issue.number}`,
-      project_id:labelValue(ls,'project:') || field(issue.body,'Project ID'),
+      project_id:issueProjectId(issue, ls),
       task_id:field(issue.body,'Parent task ID'),
       title:(issue.title||'').replace(/^\[REVIEW\]\s*/i,''),
       state,
@@ -161,7 +167,9 @@
     } catch(e){ errors.push('issues: '+e.message); }
 
     if(snapshot){
-      projectNames = await projectRegistry;
+      const projects = await projectRegistry;
+      projectNames = new Map(projects.map(({id,name}) => [id,name]));
+      issueProjectIds = new Map(projects.filter(p => p.issue_slug).map(p => [p.issue_slug,p.id]));
       render();
       const stamp=snapshot.tracker?.generated_at;
       $('freshness').textContent = `Snapshot ${when(stamp)} · live issues refreshed ${new Date().toLocaleTimeString()}`;
