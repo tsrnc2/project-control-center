@@ -1,0 +1,9 @@
+{
+  "project_id": "project-control-center",
+  "task_id": "PCC-20261231-CLANK-OPEN-TITLES-R1",
+  "agent_id": "codex",
+  "lock_token": "7870f066e32c5ef32a0940bad15dc48965d67c032565cfb5",
+  "acquired_at": "2026-12-31T07:06:17Z",
+  "expires_at": "2026-12-31T09:06:17Z",
+  "run_ref": "clank-open-title-migration"
+}
