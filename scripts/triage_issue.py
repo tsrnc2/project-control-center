@@ -4,6 +4,7 @@ import os
 import re
 import urllib.request
 from pathlib import Path
+from issue_metadata import all_pages
 
 ROOT=Path(__file__).resolve().parents[1]
 event=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
@@ -58,16 +59,24 @@ if 'type:blocker' in labels or title.upper().startswith('[BLOCKER]'):
         labels[:]=[x for x in labels if not x.startswith('severity:')]
         ensure('severity:'+severity)
 
-known={p['id']:p for p in json.loads((ROOT/'projects.json').read_text())['projects']}
+known = {}
+for entry in json.loads((ROOT/'projects.json').read_text())['projects']:
+    issue_slug = entry.get('issue_slug', entry['id'])
+    known[entry['id']] = known[issue_slug] = entry
 milestone=None
 if project in known:
+    entry = known[project]
+    issue_slug = entry.get('issue_slug', entry['id'])
+    desired = f'project:{issue_slug}'
+    if issue_slug != entry['id']:
+        existing = {label['name'] for label in all_pages(api, '/labels')}
+        previous = f"project:{entry['id']}"
+        if desired not in existing and previous in existing:
+            desired = previous
     labels[:]=[x for x in labels if not x.startswith('project:')]
-    ensure('project:'+project)
-    wanted='Project: '+project
-    for ms in api('GET','/milestones?state=all&per_page=100'):
-        if ms['title']==wanted:
-            milestone=ms['number']
-            break
+    ensure(desired)
+    numbers = {ms['title']: ms['number'] for ms in all_pages(api, '/milestones?state=all')}
+    milestone = numbers.get(f'Project: {issue_slug}', numbers.get(f"Project: {entry['id']}"))
 
 payload={'labels':labels}
 if milestone is not None:

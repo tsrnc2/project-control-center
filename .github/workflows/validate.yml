@@ -17,5 +17,7 @@ jobs:
       - uses: actions/checkout@v6
       - name: Validate tracker model and public-data guardrails
         run: python scripts/validate_tracker.py
+      - name: Test project issue metadata migration
+        run: python scripts/test_issue_metadata.py
       - name: Check browser JavaScript syntax
         run: node --check assets/app.js

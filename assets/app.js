@@ -9,6 +9,12 @@
   let snapshot = null;
   let githubIssues = [];
   let promptCatalog = null;
+  let projectNames = new Map();
+  let issueProjectIds = new Map();
+  const projectRegistry = getJson('./projects.json')
+    .catch(() => getJson('./state.json'))
+    .then(({projects}) => projects)
+    .catch(() => []);
   let lastFetch = 0;
 
   const $ = (id) => document.getElementById(id);
@@ -28,12 +34,17 @@
     return /^_No response_$/i.test(v) ? '' : v;
   }
 
+  function issueProjectId(issue, ls) {
+    const slug = labelValue(ls,'project:') || field(issue.body,'Project ID');
+    return issueProjectIds.get(slug) ?? slug;
+  }
+
   function issueTask(issue){
     if(issue.pull_request) return null;
     const ls=labels(issue);
     if(!ls.has('type:task') && !/^\[TASK\]/i.test(issue.title||'')) return null;
     const state=(labelValue(ls,'state:')||'ready').replace(/-/g,'_').toUpperCase();
-    const projectId=labelValue(ls,'project:') || field(issue.body,'Project ID');
+    const projectId=issueProjectId(issue, ls);
     const priority=(labelValue(ls,'priority:') || field(issue.body,'Priority') || 'P2').toUpperCase();
     const taskId=field(issue.body,'Task ID') || `issue-${issue.number}`;
     return {
@@ -50,7 +61,7 @@
     if(!ls.has('type:blocker') && !/^\[BLOCKER\]/i.test(issue.title||'')) return null;
     return {
       id:field(issue.body,'Blocker ID') || `issue-${issue.number}`,
-      project_id:labelValue(ls,'project:') || field(issue.body,'Project ID'),
+      project_id:issueProjectId(issue, ls),
       task_id:field(issue.body,'Task ID'),
       state:issue.state==='closed'?'RESOLVED':'OPEN',
       severity:(labelValue(ls,'severity:') || field(issue.body,'Severity') || 'MEDIUM').toUpperCase(),
@@ -70,7 +81,7 @@
       : (labelState==='claimed' ? 'CLAIMED' : 'REQUESTED');
     return {
       id:field(issue.body,'Review request ID') || `review-issue-${issue.number}`,
-      project_id:labelValue(ls,'project:') || field(issue.body,'Project ID'),
+      project_id:issueProjectId(issue, ls),
       task_id:field(issue.body,'Parent task ID'),
       title:(issue.title||'').replace(/^\[REVIEW\]\s*/i,''),
       state,
@@ -109,7 +120,7 @@
     const sourceLabel = $('prompt-source');
     if (sourceLabel) {
       sourceLabel.textContent = source.revision
-        ? `Pinned KITT revision ${String(source.revision).slice(0,12)}`
+        ? `Pinned Clank revision ${String(source.revision).slice(0,12)}`
         : 'Pinned canonical source';
     }
     const items = promptCatalog?.prompts || [];
@@ -156,6 +167,9 @@
     } catch(e){ errors.push('issues: '+e.message); }
 
     if(snapshot){
+      const projects = await projectRegistry;
+      projectNames = new Map(projects.map(({id,name}) => [id,name]));
+      issueProjectIds = new Map(projects.filter(p => p.issue_slug).map(p => [p.issue_slug,p.id]));
       render();
       const stamp=snapshot.tracker?.generated_at;
       $('freshness').textContent = `Snapshot ${when(stamp)} · live issues refreshed ${new Date().toLocaleTimeString()}`;
@@ -200,7 +214,11 @@
   }
 
   function render() {
-    const projects = snapshot?.projects || [];
+    const projects = (snapshot?.projects || []).map(project => ({
+      ...project, name: projectNames.get(project.id) ?? project.name
+    }));
+    const displayedNames = new Map(projects.map(({id,name}) => [id,name]));
+    const displayProject = id => displayedNames.get(id) ?? id;
     const tasks = mergedTasks();
     const blockers = mergedBlockers().filter(b => b.state !== 'RESOLVED');
     const reviews = mergedReviews().filter(r => r.state !== 'COMPLETED');
@@ -219,7 +237,8 @@
     const q = $('search').value.trim().toLowerCase();
     const pf = $('project-filter').value;
     const tf = $('task-filter').value;
-    const match = obj => !q || JSON.stringify(obj).toLowerCase().includes(q);
+    const match = obj => !q || JSON.stringify(obj).toLowerCase().includes(q)
+      || (obj.project_id && displayProject(obj.project_id).toLowerCase().includes(q));
 
     const taskCounts = new Map(), blockerCounts = new Map(), reviewCounts = new Map();
     tasks.forEach(t => taskCounts.set(t.project_id,(taskCounts.get(t.project_id)||0)+1));
@@ -231,7 +250,7 @@
         <div class="row-head"><h3>${esc(p.name)}</h3>${badge(p.lifecycle)}</div>
         <div class="meta small">
           <span>${taskCounts.get(p.id)||0} tasks</span><span>·</span><span>${blockerCounts.get(p.id)||0} blockers</span><span>·</span><span>${reviewCounts.get(p.id)||0} reviews</span>
-          ${p.parent_project_id ? `<span>· child of ${esc(p.parent_project_id)}</span>` : ''}
+          ${p.parent_project_id ? `<span>· child of ${esc(displayProject(p.parent_project_id))}</span>` : ''}
         </div>
       </article>`).join('') || '<p class="muted">No matching projects.</p>';
 
@@ -240,7 +259,7 @@
         <div class="row-head">
           <div>
             <h3>${t.issue_url ? `<a class="issue-link" href="${esc(t.issue_url)}">${esc(t.title)}</a>` : esc(t.title)}</h3>
-            <div class="meta">${badge(t.state)} ${badge(t.priority||'P2')} <span class="small">${esc(t.project_id||'unmapped')}</span></div>
+            <div class="meta">${badge(t.state)} ${badge(t.priority||'P2')} <span class="small">${esc(displayProject(t.project_id||'unmapped'))}</span></div>
           </div>
           <span class="small muted">${when(t.updated_at)}</span>
         </div>
@@ -251,7 +270,7 @@
     $('blockers').innerHTML = blockers.filter(match).map(b => `
       <article class="row">
         <div class="row-head"><h3>${b.issue_url ? `<a class="issue-link" href="${esc(b.issue_url)}">${esc(b.summary||b.id)}</a>` : esc(b.summary||b.id)}</h3>${badge(b.severity||'MEDIUM')}</div>
-        <p class="small">${esc(b.project_id||'unmapped')} · task ${esc(b.task_id||'—')}</p>
+        <p class="small">${esc(displayProject(b.project_id||'unmapped'))} · task ${esc(b.task_id||'—')}</p>
         <p>${esc(b.required_next_action||'')}</p>
       </article>`).join('') || '<p class="muted">No open blockers.</p>';
 
@@ -260,7 +279,7 @@
         <div class="row-head">
           <div>
             <h3>${r.issue_url ? `<a class="issue-link" href="${esc(r.issue_url)}">${esc(r.title||r.id)}</a>` : esc(r.title||r.id)}</h3>
-            <div class="meta">${badge(r.state)} <span class="small">${esc(r.project_id||'unmapped')} · task ${esc(r.task_id||'—')}</span></div>
+            <div class="meta">${badge(r.state)} <span class="small">${esc(displayProject(r.project_id||'unmapped'))} · task ${esc(r.task_id||'—')}</span></div>
           </div>
           <span class="small muted">${when(r.updated_at)}</span>
         </div>
@@ -277,7 +296,7 @@
       <article class="row">
         <div class="row-head"><strong>${esc(e.type||'EVENT')}</strong><span class="small muted">${when(e.at)}</span></div>
         <p>${esc(e.summary||'')}</p>
-        <p class="small">${esc(e.project_id||'')}${e.task_id ? ' · '+esc(e.task_id) : ''}</p>
+        <p class="small">${esc(displayProject(e.project_id||''))}${e.task_id ? ' · '+esc(e.task_id) : ''}</p>
       </article>`).join('') || '<p class="muted">No activity recorded.</p>';
   }
 

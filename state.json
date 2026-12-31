@@ -12,7 +12,8 @@
   "projects": [
     {
       "id": "kitt",
-      "name": "KITT",
+      "name": "Clank",
+      "issue_slug": "clank",
       "lifecycle": "ACTIVE",
       "class": "PRIMARY"
     },
