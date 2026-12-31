@@ -1,0 +1,9 @@
+{
+  "project_id": "project-control-center",
+  "task_id": "PCC-20261231-CLANK-PROMPT-CATALOG-R1",
+  "agent_id": "codex",
+  "lock_token": "bd376e5ff40be2d21f7593fbc48b86be8b19875951ce6386",
+  "acquired_at": "2026-12-31T06:22:11Z",
+  "expires_at": "2026-12-31T08:22:11Z",
+  "run_ref": "clank-dashboard-guidance"
+}
